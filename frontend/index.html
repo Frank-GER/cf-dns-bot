@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cloudflare DNS Admin Bot</title>
+    <link rel="stylesheet" href="styles.css">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+</head>
+<body>
+    <div id="app">
+        <!-- Login Screen -->
+        <div id="login-screen" class="screen">
+            <div class="auth-container">
+                <h1><i class="fas fa-cloud"></i> Cloudflare DNS Admin</h1>
+                
+                <div id="login-form" class="auth-form">
+                    <h2>Login</h2>
+                    <div class="form-group">
+                        <label for="username"><i class="fas fa-user"></i> Username</label>
+                        <input type="text" id="username" placeholder="Enter username">
+                    </div>
+                    <div class="form-group">
+                        <label for="password"><i class="fas fa-lock"></i> Password</label>
+                        <input type="password" id="password" placeholder="Enter password">
+                    </div>
+                    <button onclick="login()" class="btn btn-primary">
+                        <i class="fas fa-sign-in-alt"></i> Login
+                    </button>
+                    <p class="auth-switch">
+                        Don't have an account? <a href="#" onclick="showRegister()">Register</a>
+                    </p>
+                </div>
+
+                <div id="register-form" class="auth-form" style="display: none;">
+                    <h2>Register</h2>
+                    <div class="form-group">
+                        <label for="reg-username"><i class="fas fa-user"></i> Username</label>
+                        <input type="text" id="reg-username" placeholder="Choose username">
+                    </div>
+                    <div class="form-group">
+                        <label for="reg-password"><i class="fas fa-lock"></i> Password</label>
+                        <input type="password" id="reg-password" placeholder="Choose password">
+                    </div>
+                    <div class="form-group">
+                        <label for="reg-confirm"><i class="fas fa-lock"></i> Confirm Password</label>
+                        <input type="password" id="reg-confirm" placeholder="Confirm password">
+                    </div>
+                    <button onclick="register()" class="btn btn-primary">
+                        <i class="fas fa-user-plus"></i> Register
+                    </button>
+                    <p class="auth-switch">
+                        Already have an account? <a href="#" onclick="showLogin()">Login</a>
+                    </p>
+                </div>
+
+                <div id="2fa-form" class="auth-form" style="display: none;">
+                    <h2><i class="fas fa-shield-alt"></i> Two-Factor Authentication</h2>
+                    <div class="qr-container" id="qr-container"></div>
+                    <div class="form-group">
+                        <label for="2fa-token"><i class="fas fa-key"></i> 6-digit Code</label>
+                        <input type="text" id="2fa-token" placeholder="Enter code from authenticator" maxlength="6">
+                    </div>
+                    <button onclick="verify2FA()" class="btn btn-primary">
+                        <i class="fas fa-check"></i> Verify
+                    </button>
+                    <div class="help-text">
+                        <p><i class="fas fa-info-circle"></i> Scan the QR code with Google Authenticator or Authy</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Main Dashboard -->
+        <div id="dashboard" class="screen" style="display: none;">
+            <nav class="navbar">
+                <div class="nav-brand">
+                    <i class="fas fa-cloud"></i> Cloudflare DNS Bot
+                </div>
+                <div class="nav-user">
+                    <span id="current-user"></span>
+                    <button onclick="logout()" class="btn btn-logout">
+                        <i class="fas fa-sign-out-alt"></i> Logout
+                    </button>
+                </div>
+            </nav>
+
+            <div class="container">
+                <!-- Sidebar -->
+                <div class="sidebar">
+                    <div class="sidebar-menu">
+                        <button class="menu-item active" onclick="showSection('accounts')">
+                            <i class="fas fa-server"></i> Accounts
+                        </button>
+                        <button class="menu-item" onclick="showSection('dns')">
+                            <i class="fas fa-globe"></i> DNS Records
+                        </button>
+                        <button class="menu-item" onclick="showSection('audit')">
+                            <i class="fas fa-history"></i> Audit Logs
+                        </button>
+                        <button class="menu-item" onclick="showSection('add-account')">
+                            <i class="fas fa-plus-circle"></i> Add Account
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Main Content -->
+                <div class="main-content">
+                    <!-- Accounts Section -->
+                    <div id="accounts-section" class="content-section">
+                        <h2><i class="fas fa-server"></i> Cloudflare Accounts</h2>
+                        <div id="accounts-list" class="card-grid"></div>
+                    </div>
+
+                    <!-- Add Account Section -->
+                    <div id="add-account-section" class="content-section" style="display: none;">
+                        <h2><i class="fas fa-plus-circle"></i> Add Cloudflare Account</h2>
+                        <div class="card">
+                            <div class="form-group">
+                                <label for="account-name"><i class="fas fa-tag"></i> Account Name</label>
+                                <input type="text" id="account-name" placeholder="e.g., My Production Account">
+                            </div>
+                            <div class="form-group">
+                                <label for="api-token"><i class="fas fa-key"></i> API Token</label>
+                                <input type="password" id="api-token" placeholder="Enter Cloudflare API Token">
+                                <small class="help-text">
+                                    Create token at: <a href="https://dash.cloudflare.com/profile/api-tokens" target="_blank">Cloudflare Dashboard</a><br>
+                                    Required permissions: Zone.Zone:Read, Zone.DNS:Edit
+                                </small>
+                            </div>
+                            <div class="form-group">
+                                <label for="zone-id"><i class="fas fa-globe"></i> Zone ID (Optional)</label>
+                                <input type="text" id="zone-id" placeholder="e.g., abc123def456">
+                                <small class="help-text">Leave empty to select zone later</small>
+                            </div>
+                            <button onclick="addCloudflareAccount()" class="btn btn-primary">
+                                <i class="fas fa-save"></i> Save Account
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- DNS Management Section -->
+                    <div id="dns-section" class="content-section" style="display: none;">
+                        <h2><i class="fas fa-globe"></i> DNS Records Management</h2>
+                        <div class="card">
+                            <div class="form-row">
+                                <div class="form-group">
+                                    <label for="dns-account"><i class="fas fa-server"></i> Select Account</label>
+                                    <select id="dns-account" onchange="loadZones()">
+                                        <option value="">Select an account</option>
+                                    </select>
+                                </div>
+                                <div class="form-group">
+                                    <label for="dns-zone"><i class="fas fa-globe"></i> Select Zone</label>
+                                    <select id="dns-zone" onchange="loadDNSRecords()">
+                                        <option value="">Select a zone</option>
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="card">
+                            <div class="card-header">
+                                <h3><i class="fas fa-list"></i> DNS Records</h3>
+                                <button onclick="showAddRecordForm()" class="btn btn-success btn-sm">
+                                    <i class="fas fa-plus"></i> Add Record
+                                </button>
+                            </div>
+                            <div id="dns-records-table" class="table-container">
+                                <table>
+                                    <thead>
+                                        <tr>
+                                            <th>Type</th>
+                                            <th>Name</th>
+                                            <th>Content</th>
+                                            <th>TTL</th>
+                                            <th>Actions</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="dns-records-body"></tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Audit Logs Section -->
+                    <div id="audit-section" class="content-section" style="display: none;">
+                        <h2><i class="fas fa-history"></i> Audit Logs</h2>
+                        <div class="card">
+                            <div class="table-container">
+                                <table>
+                                    <thead>
+                                        <tr>
+                                            <th>Timestamp</th>
+                                            <th>Action</th>
+                                            <th>Details</th>
+                                            <th>IP Address</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="audit-logs-body"></tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Add Record Modal -->
+        <div id="add-record-modal" class="modal" style="display: none;">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h3><i class="fas fa-plus"></i> Add DNS Record</h3>
+                    <button onclick="closeModal()" class="btn-close">&times;</button>
+                </div>
+                <div class="modal-body">
+                    <div class="form-group">
+                        <label for="record-type">Record Type</label>
+                        <select id="record-type">
+                            <option value="A">A (Address)</option>
+                            <option value="AAAA">AAAA (IPv6 Address)</option>
+                            <option value="CNAME">CNAME (Canonical Name)</option>
+                            <option value="MX">MX (Mail Exchange)</option>
+                            <option value="TXT">TXT (Text)</option>
+                            <option value="NS">NS (Name Server)</option>
+                            <option value="SRV">SRV (Service)</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="record-name">Name</label>
+                        <input type="text" id="record-name" placeholder="e.g., www or subdomain">
+                    </div>
+                    <div class="form-group">
+                        <label for="record-content">Content</label>
+                        <input type="text" id="record-content" placeholder="e.g., 192.168.1.1 or example.com">
+                    </div>
+                    <div class="form-group">
+                        <label for="record-ttl">TTL (Seconds)</label>
+                        <select id="record-ttl">
+                            <option value="1">Auto (1)</option>
+                            <option value="120">2 minutes (120)</option>
+                            <option value="300">5 minutes (300)</option>
+                            <option value="600">10 minutes (600)</option>
+                            <option value="3600">1 hour (3600)</option>
+                            <option value="7200">2 hours (7200)</option>
+                            <option value="14400">4 hours (14400)</option>
+                            <option value="28800">8 hours (28800)</option>
+                            <option value="43200">12 hours (43200)</option>
+                            <option value="86400">1 day (86400)</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="record-proxied">
+                            <input type="checkbox" id="record-proxied">
+                            Proxied through Cloudflare
+                        </label>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button onclick="closeModal()" class="btn btn-secondary">Cancel</button>
+                    <button onclick="createDNSRecord()" class="btn btn-primary">Create Record</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="script.js"></script>
+</body>
+</html>

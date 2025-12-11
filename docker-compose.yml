@@ -1,0 +1,44 @@
+version: '3.8'
+
+services:
+  backend:
+    build: ./backend
+    ports:
+      - "5000:5000"
+    environment:
+      - SECRET_KEY=${SECRET_KEY}
+      - JWT_SECRET=${JWT_SECRET}
+      - DATABASE_URL=postgresql://postgres:password@db/cloudflare_bot
+    depends_on:
+      - db
+    volumes:
+      - ./backend:/app
+    networks:
+      - cloudflare-network
+
+  frontend:
+    build: ./frontend
+    ports:
+      - "3000:80"
+    depends_on:
+      - backend
+    networks:
+      - cloudflare-network
+
+  db:
+    image: postgres:15-alpine
+    environment:
+      - POSTGRES_DB=cloudflare_bot
+      - POSTGRES_USER=postgres
+      - POSTGRES_PASSWORD=password
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - cloudflare-network
+
+volumes:
+  postgres_data:
+
+networks:
+  cloudflare-network:
+    driver: bridge
